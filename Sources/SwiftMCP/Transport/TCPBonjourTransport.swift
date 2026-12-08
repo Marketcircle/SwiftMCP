@@ -35,7 +35,21 @@ public final class TCPBonjourTransport: Transport, @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "com.cocoanetics.SwiftMCP.TCPBonjourTransport")
     private let state = TransportState()
-    internal lazy var sessionManager = SessionManager(transport: self)
+    /// The manager of this transport's sessions, created on first use.
+    internal var sessionManager: SessionManager {
+        sessionManagerLock.withLock {
+            if let storedSessionManager {
+                return storedSessionManager
+            }
+            let manager = SessionManager(transport: self)
+            storedSessionManager = manager
+            return manager
+        }
+    }
+    /// The session manager, once created, read and written only under ``sessionManagerLock``.
+    private var storedSessionManager: SessionManager?
+    /// The lock that guards ``storedSessionManager``.
+    private let sessionManagerLock = NSLock()
 
     /// Maximum delay between retry attempts (in seconds).
     private static let maxRetryDelay: UInt64 = 60
