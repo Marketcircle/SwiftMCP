@@ -50,6 +50,8 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
     private var storedSessionManager: SessionManager?
     /// The lock that guards ``storedSessionManager``.
     private let sessionManagerLock = NSLock()
+    /// The test closure that runs under ``sessionManagerLock`` right before the transport creates its session manager, set before the transport is shared.
+    internal var willBuildSessionManager: (@Sendable () -> Void)?
     internal let pendingUploadStore = PendingUploadStore()
     internal var keepAliveTimer: DispatchSourceTimer?
     /// The lock that serializes every change to `keepAliveTimer` and `sessionSweepTimer`.
@@ -86,8 +88,8 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
     private var storedRouter: Router?
     /// The lock that guards ``storedRouter``.
     private let routerLock = NSLock()
-    /// The closure that runs right before the transport builds its router or session manager, set only by tests.
-    internal var willBuild: (@Sendable () -> Void)?
+    /// The test closure that runs under ``routerLock`` right before the transport builds its router, set before the transport is shared.
+    internal var willBuildRouter: (@Sendable () -> Void)?
 
     /// Custom routes registered by the user via `addRoute`.
     internal var customRoutes: [HTTPRoute] = []
@@ -701,7 +703,7 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
 
     /// Build the router with all built-in and custom routes.
     internal func buildRouter() -> Router {
-        willBuild?()
+        willBuildRouter?()
         let router = Router()
 
         // Built-in routes (order matters — first match wins)
@@ -719,7 +721,7 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
 
     /// Creates the manager of this transport's sessions.
     private func makeSessionManager() -> SessionManager {
-        willBuild?()
+        willBuildSessionManager?()
         return SessionManager(transport: self)
     }
 

@@ -52,12 +52,12 @@ public final class TCPBonjourTransport: Transport, @unchecked Sendable {
     private var storedSessionManager: SessionManager?
     /// The lock that guards ``storedSessionManager``.
     private let sessionManagerLock = NSLock()
-    /// The closure that runs right before the transport creates its session manager, set only by tests.
-    internal var willBuild: (@Sendable () -> Void)?
+    /// The test closure that runs under ``sessionManagerLock`` right before the transport creates its session manager, set before the transport is shared.
+    internal var willBuildSessionManager: (@Sendable () -> Void)?
 
     /// Creates the manager of this transport's sessions.
     private func makeSessionManager() -> SessionManager {
-        willBuild?()
+        willBuildSessionManager?()
         return SessionManager(transport: self)
     }
 
