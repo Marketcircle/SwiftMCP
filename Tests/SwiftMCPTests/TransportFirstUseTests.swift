@@ -37,11 +37,11 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuildRouter = { gate.waitForEveryReader() }
+			transport.willBuildRouter = { gate.holdBuild() }
 			let routers = Self.readInParallel(through: gate) { transport.router }
 			transport.willBuildRouter = nil
 			try await transport.stop()
-			#expect(routers.allSatisfy { $0 === routers[0] })
+			Self.expectOneSharedBuild(routers, through: gate)
 		}
 	}
 
@@ -50,11 +50,11 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuildSessionManager = { gate.waitForEveryReader() }
+			transport.willBuildSessionManager = { gate.holdBuild() }
 			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
 			transport.willBuildSessionManager = nil
 			try await transport.stop()
-			#expect(managers.allSatisfy { $0 === managers[0] })
+			Self.expectOneSharedBuild(managers, through: gate)
 		}
 	}
 
@@ -64,10 +64,10 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = TCPBonjourTransport(server: Calculator())
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuildSessionManager = { gate.waitForEveryReader() }
+			transport.willBuildSessionManager = { gate.holdBuild() }
 			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
 			transport.willBuildSessionManager = nil
-			#expect(managers.allSatisfy { $0 === managers[0] })
+			Self.expectOneSharedBuild(managers, through: gate)
 		}
 	}
 	#endif
@@ -84,8 +84,18 @@ struct TransportFirstUseTests {
 				finished.leave()
 			}.start()
 		}
-		finished.wait()
+		if finished.wait(timeout: .now() + 30) == .timedOut {
+			Issue.record("Only \(objects.all.count) of \(gate.readers) readers finished within 30 seconds")
+		}
 		return objects.all
+	}
+
+	/// Checks that the gate held exactly one build and that every reader got the object it built.
+	private static func expectOneSharedBuild<Object: AnyObject>(_ objects: [Object], through gate: ReadGate, sourceLocation: SourceLocation = #_sourceLocation) {
+		#expect(gate.heldBuilds == 1, sourceLocation: sourceLocation)
+		#expect(!gate.timedOut, sourceLocation: sourceLocation)
+		#expect(objects.count == gate.readers, sourceLocation: sourceLocation)
+		#expect(objects.allSatisfy { $0 === objects[0] }, sourceLocation: sourceLocation)
 	}
 
 	/// Sends `initialize` POSTs to the transport all at once, and returns how many got their answer.
@@ -148,10 +158,24 @@ struct TransportFirstUseTests {
 private final class ReadGate: @unchecked Sendable {
 	/// The number of readers the gate waits for.
 	let readers: Int
-	/// The condition that guards ``arrived`` and wakes a held build.
+	/// The condition that guards the gate's counts and wakes a held build.
 	private let condition = NSCondition()
 	/// The number of readers that are about to read.
 	private var arrived = 0
+	/// The number of builds the gate held, read and written only under ``condition``.
+	private var storedHeldBuilds = 0
+	/// A Boolean value indicating whether a held build stopped waiting before every reader arrived, read and written only under ``condition``.
+	private var storedTimedOut = false
+
+	/// The number of builds the gate held.
+	var heldBuilds: Int {
+		condition.withLock { storedHeldBuilds }
+	}
+
+	/// A Boolean value indicating whether a held build stopped waiting before every reader arrived.
+	var timedOut: Bool {
+		condition.withLock { storedTimedOut }
+	}
 
 	/// Creates a gate that waits for the given number of readers.
 	init(readers: Int) {
@@ -160,19 +184,24 @@ private final class ReadGate: @unchecked Sendable {
 
 	/// Records that a reader is about to read.
 	func arrive() {
-		condition.lock()
-		arrived += 1
-		condition.broadcast()
-		condition.unlock()
+		condition.withLock {
+			arrived += 1
+			condition.broadcast()
+		}
 	}
 
-	/// Blocks until every reader is about to read.
-	func waitForEveryReader() {
-		condition.lock()
-		while arrived < readers {
-			condition.wait()
+	/// Blocks the calling build until every reader is about to read, for at most 10 seconds.
+	func holdBuild() {
+		condition.withLock {
+			storedHeldBuilds += 1
+			let deadline = Date(timeIntervalSinceNow: 10)
+			while arrived < readers {
+				if !condition.wait(until: deadline) {
+					storedTimedOut = true
+					return
+				}
+			}
 		}
-		condition.unlock()
 	}
 }
 
