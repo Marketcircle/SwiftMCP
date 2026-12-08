@@ -37,9 +37,9 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuild = { gate.waitForEveryReader() }
+			transport.willBuildRouter = { gate.waitForEveryReader() }
 			let routers = Self.readInParallel(through: gate) { transport.router }
-			transport.willBuild = nil
+			transport.willBuildRouter = nil
 			try await transport.stop()
 			#expect(routers.allSatisfy { $0 === routers[0] })
 		}
@@ -50,9 +50,9 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuild = { gate.waitForEveryReader() }
+			transport.willBuildSessionManager = { gate.waitForEveryReader() }
 			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
-			transport.willBuild = nil
+			transport.willBuildSessionManager = nil
 			try await transport.stop()
 			#expect(managers.allSatisfy { $0 === managers[0] })
 		}
@@ -64,9 +64,9 @@ struct TransportFirstUseTests {
 		for _ in 0..<Self.rounds {
 			let transport = TCPBonjourTransport(server: Calculator())
 			let gate = ReadGate(readers: Self.parallelCount)
-			transport.willBuild = { gate.waitForEveryReader() }
+			transport.willBuildSessionManager = { gate.waitForEveryReader() }
 			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
-			transport.willBuild = nil
+			transport.willBuildSessionManager = nil
 			#expect(managers.allSatisfy { $0 === managers[0] })
 		}
 	}
