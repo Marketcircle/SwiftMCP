@@ -35,7 +35,21 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
 
     internal let group: EventLoopGroup
     internal var channel: Channel?
-    internal lazy var sessionManager = SessionManager(transport: self)
+    /// The manager of this transport's sessions, created on first use.
+    internal var sessionManager: SessionManager {
+        sessionManagerLock.withLock {
+            if let storedSessionManager {
+                return storedSessionManager
+            }
+            let manager = SessionManager(transport: self)
+            storedSessionManager = manager
+            return manager
+        }
+    }
+    /// The session manager, once created, read and written only under ``sessionManagerLock``.
+    private var storedSessionManager: SessionManager?
+    /// The lock that guards ``storedSessionManager``.
+    private let sessionManagerLock = NSLock()
     internal let pendingUploadStore = PendingUploadStore()
     internal var keepAliveTimer: DispatchSourceTimer?
     /// The lock that serializes every change to `keepAliveTimer` and `sessionSweepTimer`.
