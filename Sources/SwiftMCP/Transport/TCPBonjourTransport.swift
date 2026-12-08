@@ -33,7 +33,9 @@ public final class TCPBonjourTransport: Transport, @unchecked Sendable {
     public var maxMessageSize: Int = 4 * 1024 * 1024
     public private(set) var port: UInt16?
 
+    /// The queue that runs the listener and every connection.
     private let queue = DispatchQueue(label: "com.cocoanetics.SwiftMCP.TCPBonjourTransport")
+    /// The listener, connections, and retry state of this transport.
     private let state = TransportState()
     /// The manager of this transport's sessions, created on first use.
     internal var sessionManager: SessionManager {
