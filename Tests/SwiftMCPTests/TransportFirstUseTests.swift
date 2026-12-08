@@ -36,7 +36,10 @@ struct TransportFirstUseTests {
 	@Test func parallelFirstReadsShareOneRouter() async throws {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
-			let routers = Self.readInParallel { transport.router }
+			let gate = ReadGate(readers: Self.parallelCount)
+			transport.willBuild = { gate.waitForEveryReader() }
+			let routers = Self.readInParallel(through: gate) { transport.router }
+			transport.willBuild = nil
 			try await transport.stop()
 			#expect(routers.allSatisfy { $0 === routers[0] })
 		}
@@ -46,7 +49,10 @@ struct TransportFirstUseTests {
 	@Test func parallelFirstReadsShareOneSessionManager() async throws {
 		for _ in 0..<Self.rounds {
 			let transport = HTTPSSETransport(server: Calculator(), host: "127.0.0.1", port: 0)
-			let managers = Self.readInParallel { transport.sessionManager }
+			let gate = ReadGate(readers: Self.parallelCount)
+			transport.willBuild = { gate.waitForEveryReader() }
+			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
+			transport.willBuild = nil
 			try await transport.stop()
 			#expect(managers.allSatisfy { $0 === managers[0] })
 		}
@@ -57,18 +63,28 @@ struct TransportFirstUseTests {
 	@Test func parallelFirstReadsShareOneBonjourSessionManager() {
 		for _ in 0..<Self.rounds {
 			let transport = TCPBonjourTransport(server: Calculator())
-			let managers = Self.readInParallel { transport.sessionManager }
+			let gate = ReadGate(readers: Self.parallelCount)
+			transport.willBuild = { gate.waitForEveryReader() }
+			let managers = Self.readInParallel(through: gate) { transport.sessionManager }
+			transport.willBuild = nil
 			#expect(managers.allSatisfy { $0 === managers[0] })
 		}
 	}
 	#endif
 
-	/// Returns the objects that many threads read at the same moment.
-	private static func readInParallel<Object: AnyObject & Sendable>(_ read: @Sendable () -> Object) -> [Object] {
+	/// Returns the objects that the gate's readers read, one reader per thread, each arriving at the gate right before its read.
+	private static func readInParallel<Object: AnyObject & Sendable>(through gate: ReadGate, _ read: @escaping @Sendable () -> Object) -> [Object] {
 		let objects = LockedObjects<Object>()
-		DispatchQueue.concurrentPerform(iterations: parallelCount) { _ in
-			objects.append(read())
+		let finished = DispatchGroup()
+		for _ in 0..<gate.readers {
+			finished.enter()
+			Thread {
+				gate.arrive()
+				objects.append(read())
+				finished.leave()
+			}.start()
 		}
+		finished.wait()
 		return objects.all
 	}
 
@@ -125,6 +141,38 @@ struct TransportFirstUseTests {
 			Issue.record("Request \(id) failed: \(error)")
 			return false
 		}
+	}
+}
+
+/// A count of reader threads that holds a build open until every reader is about to read.
+private final class ReadGate: @unchecked Sendable {
+	/// The number of readers the gate waits for.
+	let readers: Int
+	/// The condition that guards ``arrived`` and wakes a held build.
+	private let condition = NSCondition()
+	/// The number of readers that are about to read.
+	private var arrived = 0
+
+	/// Creates a gate that waits for the given number of readers.
+	init(readers: Int) {
+		self.readers = readers
+	}
+
+	/// Records that a reader is about to read.
+	func arrive() {
+		condition.lock()
+		arrived += 1
+		condition.broadcast()
+		condition.unlock()
+	}
+
+	/// Blocks until every reader is about to read.
+	func waitForEveryReader() {
+		condition.lock()
+		while arrived < readers {
+			condition.wait()
+		}
+		condition.unlock()
 	}
 }
 
