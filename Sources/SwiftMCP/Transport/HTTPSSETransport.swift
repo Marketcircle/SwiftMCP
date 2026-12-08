@@ -57,8 +57,21 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
     /// The lock that guards ``openConnections``, ``connectionLimit``, ``refusedInARow``, ``idleConnections``, and ``evictedConnections``.
     private let connectionLock = NSLock()
 
-    /// The HTTP router that dispatches incoming requests to route handlers.
-    internal lazy var router: Router = buildRouter()
+    /// The HTTP router that dispatches incoming requests to route handlers, built on first use.
+    internal var router: Router {
+        routerLock.withLock {
+            if let storedRouter {
+                return storedRouter
+            }
+            let router = buildRouter()
+            storedRouter = router
+            return router
+        }
+    }
+    /// The router, once built, read and written only under ``routerLock``.
+    private var storedRouter: Router?
+    /// The lock that guards ``storedRouter``.
+    private let routerLock = NSLock()
 
     /// Custom routes registered by the user via `addRoute`.
     internal var customRoutes: [HTTPRoute] = []
