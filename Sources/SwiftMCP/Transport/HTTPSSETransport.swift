@@ -41,7 +41,7 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
             if let storedSessionManager {
                 return storedSessionManager
             }
-            let manager = SessionManager(transport: self)
+            let manager = makeSessionManager()
             storedSessionManager = manager
             return manager
         }
@@ -86,6 +86,8 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
     private var storedRouter: Router?
     /// The lock that guards ``storedRouter``.
     private let routerLock = NSLock()
+    /// The closure that runs right before the transport builds its router or session manager, set only by tests.
+    internal var willBuild: (@Sendable () -> Void)?
 
     /// Custom routes registered by the user via `addRoute`.
     internal var customRoutes: [HTTPRoute] = []
@@ -699,6 +701,7 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
 
     /// Build the router with all built-in and custom routes.
     internal func buildRouter() -> Router {
+        willBuild?()
         let router = Router()
 
         // Built-in routes (order matters — first match wins)
@@ -712,6 +715,12 @@ public final class HTTPSSETransport: Transport, @unchecked Sendable {
         // Custom routes registered by the user
         router.addRoutes(customRoutes)
         return router
+    }
+
+    /// Creates the manager of this transport's sessions.
+    private func makeSessionManager() -> SessionManager {
+        willBuild?()
+        return SessionManager(transport: self)
     }
 
     /// Returns ``maxConnections`` capped at half the open-file limit, or no cap when it is zero or less.

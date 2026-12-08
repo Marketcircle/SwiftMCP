@@ -43,7 +43,7 @@ public final class TCPBonjourTransport: Transport, @unchecked Sendable {
             if let storedSessionManager {
                 return storedSessionManager
             }
-            let manager = SessionManager(transport: self)
+            let manager = makeSessionManager()
             storedSessionManager = manager
             return manager
         }
@@ -52,6 +52,14 @@ public final class TCPBonjourTransport: Transport, @unchecked Sendable {
     private var storedSessionManager: SessionManager?
     /// The lock that guards ``storedSessionManager``.
     private let sessionManagerLock = NSLock()
+    /// The closure that runs right before the transport creates its session manager, set only by tests.
+    internal var willBuild: (@Sendable () -> Void)?
+
+    /// Creates the manager of this transport's sessions.
+    private func makeSessionManager() -> SessionManager {
+        willBuild?()
+        return SessionManager(transport: self)
+    }
 
     /// Maximum delay between retry attempts (in seconds).
     private static let maxRetryDelay: UInt64 = 60
