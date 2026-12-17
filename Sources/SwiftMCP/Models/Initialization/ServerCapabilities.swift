@@ -32,6 +32,9 @@ public struct ServerCapabilities: Codable, Sendable {
     /// Present if the server offers any tools to call.
     public var tools: ToolsCapabilities?
 
+    /// The protocol extensions the server supports, keyed by extension name.
+    public var extensions: JSONDictionary?
+
     /// Capabilities related to prompt templates.
     public struct PromptsCapabilities: Codable, Sendable {
         /// Whether this server supports notifications for changes to the prompt list.
@@ -82,7 +85,8 @@ public struct ServerCapabilities: Codable, Sendable {
         completions: JSONValue? = nil,
         prompts: PromptsCapabilities? = nil,
         resources: ResourcesCapabilities? = nil,
-        tools: ToolsCapabilities? = nil
+        tools: ToolsCapabilities? = nil,
+        extensions: JSONDictionary? = nil
     ) {
         self.experimental = experimental
         self.logging = logging
@@ -90,6 +94,7 @@ public struct ServerCapabilities: Codable, Sendable {
         self.prompts = prompts
         self.resources = resources
         self.tools = tools
+        self.extensions = extensions
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -99,6 +104,8 @@ public struct ServerCapabilities: Codable, Sendable {
         case prompts
         case resources
         case tools
+        /// The protocol extensions.
+        case extensions
     }
 
     public init(from decoder: Decoder) throws {
@@ -109,5 +116,6 @@ public struct ServerCapabilities: Codable, Sendable {
         prompts = try container.decodeIfPresent(PromptsCapabilities.self, forKey: .prompts)
         resources = try container.decodeIfPresent(ResourcesCapabilities.self, forKey: .resources)
         tools = try container.decodeIfPresent(ToolsCapabilities.self, forKey: .tools)
+        extensions = try container.decodeIfPresent(JSONDictionary.self, forKey: .extensions)
     }
 }
