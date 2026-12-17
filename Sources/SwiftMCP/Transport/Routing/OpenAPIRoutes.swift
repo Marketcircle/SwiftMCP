@@ -138,8 +138,8 @@ extension HTTPSSETransport {
 			let metadata: MCPToolMetadata?
 
 			if let toolProvider = server as? MCPToolProviding,
-			   toolProvider.mcpToolMetadata.contains(where: { $0.name == toolName }) {
-				metadata = toolProvider.mcpToolMetadata.first(where: { $0.name == toolName })
+			   let tool = toolProvider.mcpToolMetadata.first(where: { $0.name == toolName && $0.isVisibleToModel }) {
+				metadata = tool
 				result = try await toolProvider.callTool(toolName, arguments: arguments)
 			} else if let resourceProvider = server as? MCPResourceProviding,
 					  resourceProvider.mcpResourceMetadata.contains(where: { $0.functionMetadata.name == toolName }) {
