@@ -111,6 +111,8 @@ public macro MCPTool(
 ///   - destructiveHint: Whether the tool may perform destructive updates. Clients read nil as true.
 ///   - idempotentHint: Whether repeat calls with the same arguments have no further effect. Clients read nil as false.
 ///   - openWorldHint: Whether the tool may interact with external entities. Clients read nil as true.
+///   - uiResource: The `ui://` address of the page that shows the tool's result.
+///   - uiVisibility: The callers that can use the tool. Clients read nil as both the AI model and pages.
 @attached(member, names: named(mcpToolMetadata), named(mcpPerform))
 @attached(extension, conformances: MCPAppIntentTool)
 public macro MCPAppIntentTool(
@@ -121,7 +123,9 @@ public macro MCPAppIntentTool(
     readOnlyHint: Bool? = nil,
     destructiveHint: Bool? = nil,
     idempotentHint: Bool? = nil,
-    openWorldHint: Bool? = nil
+    openWorldHint: Bool? = nil,
+    uiResource: String? = nil,
+    uiVisibility: [MCPToolUI.Visibility]? = nil
 ) = #externalMacro(module: "SwiftMCPMacros", type: "MCPAppIntentToolMacro")
 
 /// A macro that adds a `mcpTools` property to a class to aggregate function metadata.

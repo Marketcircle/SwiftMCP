@@ -16,6 +16,9 @@ public struct MCPAppIntentToolMacro: MemberMacro, ExtensionMacro {
     /// The hint argument labels, in the order `MCPToolAnnotations` takes them.
     private static let hintLabels = ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]
 
+    /// The `MCPToolUI` argument label that each page argument fills.
+    private static let uiLabels = ["uiResource": "resourceURI", "uiVisibility": "visibility"]
+
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,
@@ -36,6 +39,7 @@ public struct MCPAppIntentToolMacro: MemberMacro, ExtensionMacro {
         var docDescriptionArg = "nil"
         var isConsequentialArg = "true"
         var hintValues: [String: String] = [:]
+        var uiArguments: [String] = []
 
         if let arguments = node.arguments?.as(LabeledExprListSyntax.self) {
             for argument in arguments {
@@ -54,6 +58,10 @@ public struct MCPAppIntentToolMacro: MemberMacro, ExtensionMacro {
                 } else if argument.label?.text == "isConsequential",
                           let boolLiteral = argument.expression.as(BooleanLiteralExprSyntax.self) {
                     isConsequentialArg = boolLiteral.literal.text
+                } else if let label = argument.label?.text, let uiLabel = uiLabels[label] {
+                    if !argument.expression.is(NilLiteralExprSyntax.self) {
+                        uiArguments.append("\(uiLabel): \(argument.expression.trimmedDescription)")
+                    }
                 } else if let label = argument.label?.text, hintLabels.contains(label) {
                     if let boolLiteral = argument.expression.as(BooleanLiteralExprSyntax.self) {
                         hintValues[label] = boolLiteral.literal.text
@@ -71,6 +79,8 @@ public struct MCPAppIntentToolMacro: MemberMacro, ExtensionMacro {
         let annotationsArg = hintArguments.isEmpty
             ? "nil"
             : "MCPToolAnnotations(\(hintArguments.joined(separator: ", ")))"
+
+        let uiArg = uiArguments.isEmpty ? "nil" : "MCPToolUI(\(uiArguments.joined(separator: ", ")))"
 
         if !documentation.description.isEmpty {
             docDescriptionArg = "\"\(documentation.description.escapedForSwiftString)\""
@@ -102,7 +112,8 @@ public static let mcpToolMetadata: MCPToolMetadata = {
       isAsync: true,
       isThrowing: true,
       isConsequential: \(isConsequentialArg),
-      annotations: \(annotationsArg)
+      annotations: \(annotationsArg),
+      ui: \(uiArg)
    )
 }()
 """
