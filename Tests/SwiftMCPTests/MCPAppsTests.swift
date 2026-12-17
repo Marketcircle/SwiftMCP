@@ -13,12 +13,17 @@ import AppIntents
 /// The address of the test server's page.
 private let itemPage = "ui://tests/item"
 
+/// A page address that is nil.
+private let missingPage: String? = nil
+
 /// A tool that shows its result in a page.
 @MCPAppIntentTool(description: "Gets an item", readOnlyHint: true, uiResource: "ui://tests/item")
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 private struct GetItemIntent: AppIntent {
+    /// The title that gives the tool its name.
     static let title: LocalizedStringResource = "Get Item"
 
+    /// Returns a fixed value.
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         .result(value: "item")
     }
@@ -28,8 +33,10 @@ private struct GetItemIntent: AppIntent {
 @MCPAppIntentTool(description: "Shows an item", uiVisibility: [.app])
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 private struct ShowItemIntent: AppIntent {
+    /// The title that gives the tool its name.
     static let title: LocalizedStringResource = "Show Item"
 
+    /// Returns a fixed value.
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         .result(value: "shown")
     }
@@ -39,10 +46,25 @@ private struct ShowItemIntent: AppIntent {
 @MCPAppIntentTool(description: "Finds items", uiResource: nil, uiVisibility: nil)
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 private struct FindItemsIntent: AppIntent {
+    /// The title that gives the tool its name.
     static let title: LocalizedStringResource = "Find Items"
 
+    /// Returns a fixed value.
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         .result(value: "items")
+    }
+}
+
+/// A tool whose page address is a nil constant.
+@MCPAppIntentTool(description: "Counts items", uiResource: missingPage)
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+private struct CountItemsIntent: AppIntent {
+    /// The title that gives the tool its name.
+    static let title: LocalizedStringResource = "Count Items"
+
+    /// Returns a fixed value.
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        .result(value: "one")
     }
 }
 
@@ -50,10 +72,12 @@ private struct FindItemsIntent: AppIntent {
 @MCPServer(name: "PageServer", version: "1.0")
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 private final class PageServer: AppShortcutsProvider, MCPAppShortcutsRepresentable, @unchecked Sendable {
+    /// The shortcuts the system sees.
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: GetItemIntent(), phrases: ["Get item in \(.applicationName)"], shortTitle: "Get", systemImageName: "eye")
     }
 
+    /// The tools the server offers.
     static var mcpAppShortcuts: [AppShortcut] {
         [
             AppShortcut(intent: GetItemIntent(), phrases: ["Get item in \(.applicationName)"], shortTitle: "Get", systemImageName: "eye"),
@@ -62,15 +86,18 @@ private final class PageServer: AppShortcutsProvider, MCPAppShortcutsRepresentab
         ]
     }
 
+    /// Creates the server.
     init() {}
 }
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension PageServer: MCPResourceProviding {
+    /// The empty list of resource templates.
     var mcpResourceTemplates: [MCPResourceTemplate] {
         get async { [] }
     }
 
+    /// Returns the page at the given address.
     func getResource(uri: URL) async throws -> [MCPResourceContent] {
         guard uri.absoluteString == itemPage else { return [] }
         return [GenericResourceContent(
@@ -122,6 +149,7 @@ private func listedTools(capabilities: JSONValue) async throws -> [String: JSONV
     })
 }
 
+/// Tests how tools, servers, and clients use pages.
 @Suite("MCP Apps")
 struct MCPAppsTests {
     @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -132,6 +160,7 @@ struct MCPAppsTests {
         #expect(ShowItemIntent.mcpToolMetadata.ui == MCPToolUI(visibility: [.app]))
         #expect(!ShowItemIntent.mcpToolMetadata.isVisibleToModel)
         #expect(FindItemsIntent.mcpToolMetadata.ui == nil)
+        #expect(CountItemsIntent.mcpToolMetadata.ui == nil)
     }
 
     @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -189,6 +218,49 @@ struct MCPAppsTests {
     func openAPI() {
         let spec = OpenAPISpec(server: PageServer(), scheme: "http", host: "localhost:8080")
         #expect(Set(spec.paths.keys) == ["/pageserver/get-item", "/pageserver/find-items"])
+    }
+
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    @Test("The OpenAPI route refuses page-only tools", arguments: [("get-item", 200), ("show-item", 404)])
+    func openAPIRoute(tool: String, status: Int) async throws {
+        let transport = HTTPSSETransport(server: PageServer(), host: "127.0.0.1", port: 0)
+        let uri = "/pageserver/\(tool)"
+        let response = try await transport.handleToolCallAsync(request: HTTPRouteRequest(
+            method: .POST, uri: uri, path: uri, headers: [], body: Data("{}".utf8), pathParams: [:], queryParams: []
+        ))
+        #expect(response.status.rawValue == status)
+    }
+
+    @Test("A tool list survives page settings it can't read", arguments: [
+        ("null", nil),
+        ("[]", nil),
+        (#"{"ui": "x"}"#, nil),
+        (#"{"ui": {"resourceUri": 1}}"#, nil),
+        (#"{"ui": {"visibility": ["model", "future"]}}"#, MCPToolUI(visibility: [.model])),
+        (#"{"ui": {"visibility": ["future"]}}"#, MCPToolUI(visibility: [])),
+    ] as [(String, MCPToolUI?)])
+    func unreadableSettings(meta: String, ui: MCPToolUI?) throws {
+        let list = #"[{"name": "get-item", "inputSchema": {"type": "object"}, "_meta": \#(meta)}]"#
+        let tools = try JSONDecoder().decode([MCPTool].self, from: Data(list.utf8))
+        #expect(tools.map(\.name) == ["get-item"])
+        #expect(tools.first?.ui == ui)
+    }
+
+    @Test("Content that a tool returns keeps its extra information")
+    func embeddedContent() throws {
+        let uri = try #require(URL(string: itemPage))
+        let meta: JSONDictionary = ["ui": ["prefersBorder": true]]
+        let content = MCPEmbeddedResource(resource: GenericResourceContent(uri: uri, text: "item", meta: meta))
+        let json = try JSONValue(encoding: content)
+        #expect(json.dictionaryValue?["resource"]?.dictionaryValue?["_meta"] == .object(meta))
+    }
+
+    @Test("A client declares the extensions it sets")
+    func clientExtensions() async {
+        let proxy = MCPServerProxy(config: .stdio(config: MCPServerStdioConfig(command: "true", args: [], workingDirectory: "/", environment: [:])))
+        #expect(await proxy.buildClientCapabilities()["extensions"] == nil)
+        await proxy.setExtensions([MCPApps.extensionName: MCPApps.capability])
+        #expect(await proxy.buildClientCapabilities()["extensions"] == [.init(MCPApps.extensionName): MCPApps.capability])
     }
 
     @Test("A tool keeps its page settings through a round trip")
