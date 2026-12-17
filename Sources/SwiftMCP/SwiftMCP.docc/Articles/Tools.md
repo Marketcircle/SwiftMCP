@@ -29,6 +29,25 @@ parameter. This value is exported in the OpenAPI schema and allows clients to de
 calling the tool has side effects. A set read-only hint or a true destructive hint
 overrides it.
 
+### Pages
+
+With the MCP Apps extension, a client can show a tool's result in a page from your server.
+Give an `MCPAppIntentTool` the page's `ui://` address:
+
+```swift
+@MCPAppIntentTool(description: "Gets an item", uiResource: "ui://example/item")
+struct GetItemIntent: AppIntent { ... }
+```
+
+Serve the page from `getResource(uri:)` with the MIME type ``MCPApps/pageMimeType``. Put
+its display settings in the `meta` of ``GenericResourceContent``.
+
+A tool with `uiVisibility: [.app]` can only be called by a page. The OpenAPI schema leaves
+it out.
+
+A client that can't show pages gets a tool list without page addresses and without
+page-only tools. The tool's text result must make sense on its own.
+
 ### Completions
 
 Parameter completion values can be provided by conforming your server to
