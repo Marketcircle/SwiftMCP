@@ -98,11 +98,17 @@ public struct ServerCapabilities: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        /// The experimental capabilities.
         case experimental
+        /// The logging capabilities.
         case logging
+        /// The completion capabilities.
         case completions
+        /// The prompt capabilities.
         case prompts
+        /// The resource capabilities.
         case resources
+        /// The tool capabilities.
         case tools
         /// The protocol extensions.
         case extensions
