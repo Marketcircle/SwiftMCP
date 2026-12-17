@@ -166,10 +166,19 @@ public struct MCPResourceLink: Codable, Sendable {
 /// Embedded resource content returned by a tool.
 public struct MCPEmbeddedResource: Codable, Sendable {
     public struct Resource: Codable, Sendable {
+        /// The URI of the resource.
         public let uri: URL
+
+        /// The MIME type of the resource.
         public let mimeType: String?
+
+        /// The text content, if the resource is text.
         public let text: String?
+
+        /// The binary content, if the resource is binary.
         public let blob: Data?
+
+        /// The annotations of the content.
         public let annotations: MCPContentAnnotations?
 
         /// The extra information about the content, such as a page's display settings.
