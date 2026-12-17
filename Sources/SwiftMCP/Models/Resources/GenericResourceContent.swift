@@ -7,11 +7,29 @@ public struct GenericResourceContent: MCPResourceContent {
     public let text: String?
     public let blob: Data?
 
-    public init(uri: URL, mimeType: String? = nil, text: String? = nil, blob: Data? = nil) {
+    /// The extra information about the content, such as a page's display settings
+    public let meta: JSONDictionary?
+
+    /// The names of the fields on the wire.
+    private enum CodingKeys: String, CodingKey {
+        /// The URI of the resource.
+        case uri
+        /// The MIME type of the resource.
+        case mimeType
+        /// The text content.
+        case text
+        /// The binary content.
+        case blob
+        /// The extra information about the content.
+        case meta = "_meta"
+    }
+
+    public init(uri: URL, mimeType: String? = nil, text: String? = nil, blob: Data? = nil, meta: JSONDictionary? = nil) {
         self.uri = uri
         self.mimeType = mimeType
         self.text = text
         self.blob = blob
+        self.meta = meta
     }
 
     /// Converts any resource result to an array of MCPResourceContent
