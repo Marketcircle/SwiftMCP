@@ -56,6 +56,9 @@ public final actor MCPServerProxy: Sendable {
     /// Base metadata included in _meta for ALL requests (e.g., accessToken).
     public var meta: JSONDictionary = [:]
 
+    /// The protocol extensions the client declares when it connects, keyed by extension name.
+    public private(set) var extensions: JSONDictionary = [:]
+
     private var cachedTools: [MCPTool]?
     private var requestIdSequence: Int = 0
 
@@ -1067,9 +1070,14 @@ public final actor MCPServerProxy: Sendable {
 
     // MARK: - Client Capabilities
 
+    /// Sets the protocol extensions the client declares on its next connection.
+    public func setExtensions(_ extensions: JSONDictionary) {
+        self.extensions = extensions
+    }
+
     /// Builds the client capabilities dictionary based on installed handlers.
-    /// Only advertises support for features that have handlers installed.
-    private func buildClientCapabilities() -> JSONDictionary {
+    /// Only advertises support for features that have handlers installed, and for the set extensions.
+    func buildClientCapabilities() -> JSONDictionary {
         var capabilities: JSONDictionary = [:]
 
         // Resource capabilities — subscription and/or list-changed
@@ -1092,6 +1100,10 @@ public final actor MCPServerProxy: Sendable {
         // Prompts list-changed
         if promptsListChangedHandler != nil {
             capabilities["prompts"] = .object(["listChanged": .bool(true)])
+        }
+
+        if !extensions.isEmpty {
+            capabilities["extensions"] = .object(extensions)
         }
 
         return capabilities
