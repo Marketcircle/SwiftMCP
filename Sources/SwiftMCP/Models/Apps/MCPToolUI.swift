@@ -35,6 +35,13 @@ public struct MCPToolUI: Sendable, Equatable, Codable {
         self.visibility = visibility
     }
 
+    /// Creates page settings from their JSON form, without the callers it doesn't know.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        resourceURI = try container.decodeIfPresent(String.self, forKey: .resourceURI)
+        visibility = try container.decodeIfPresent([String].self, forKey: .visibility)?.compactMap(Visibility.init(rawValue:))
+    }
+
     /// A Boolean value indicating whether the AI model can call the tool.
     public var isVisibleToModel: Bool {
         visibility?.contains(.model) ?? true
