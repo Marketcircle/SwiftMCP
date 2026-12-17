@@ -62,7 +62,7 @@ public struct MCPToolMetadata: Sendable {
         )
         self.isConsequential = isConsequential
         self.annotations = annotations
-        self.ui = ui
+        self.ui = ui == MCPToolUI() ? nil : ui
     }
 
     // Convenience accessors for common properties
