@@ -42,8 +42,9 @@ struct GetItemIntent: AppIntent { ... }
 Serve the page from `getResource(uri:)` with the MIME type ``MCPApps/pageMimeType``. Put
 its display settings in the `meta` of ``GenericResourceContent``.
 
-A tool with `uiVisibility: [.app]` can only be called by a page. The OpenAPI schema leaves
-it out.
+A tool with `uiVisibility: [.app]` is meant for pages only. The client hides it from the AI
+model and refuses the model's calls. SwiftMCP itself doesn't refuse them, so never use this
+setting as a security check. The tool isn't available through OpenAPI.
 
 A client that can't show pages gets a tool list without page addresses and without
 page-only tools. The tool's text result must make sense on its own.
