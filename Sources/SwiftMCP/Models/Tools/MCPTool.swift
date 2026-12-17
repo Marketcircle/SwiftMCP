@@ -99,9 +99,8 @@ extension MCPTool: Codable {
         let outputSchema = try container.decodeIfPresent(JSONSchema.self, forKey: .outputSchema)
         let annotations = try container.decodeIfPresent(MCPToolAnnotations.self, forKey: .annotations)
 
-        let ui = container.contains(.meta)
-            ? try container.nestedContainer(keyedBy: MetaKeys.self, forKey: .meta).decodeIfPresent(MCPToolUI.self, forKey: .ui)
-            : nil
+        let meta = try? container.nestedContainer(keyedBy: MetaKeys.self, forKey: .meta)
+        let ui = meta.flatMap { try? $0.decodeIfPresent(MCPToolUI.self, forKey: .ui) }
 
         self.init(name: name, title: title, description: description, inputSchema: inputSchema, outputSchema: outputSchema, annotations: annotations, ui: ui)
     }
