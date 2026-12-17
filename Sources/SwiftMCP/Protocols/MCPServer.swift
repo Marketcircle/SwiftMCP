@@ -106,7 +106,7 @@ public extension MCPServer {
                 return createPingResponse(id: requestData.id)
 
             case "tools/list":
-                return createToolsListResponse(id: requestData.id)
+                return await createToolsListResponse(id: requestData.id)
 
             case "resources/list":
                 return await createResourcesListResponse(id: requestData.id)
@@ -299,6 +299,10 @@ public extension MCPServer {
         }
 
 
+
+        if (self as? MCPToolProviding)?.mcpToolMetadata.contains(where: { $0.ui != nil }) == true {
+            capabilities.extensions = [MCPApps.extensionName: MCPApps.capability]
+        }
 
         // Advertise completion support
         capabilities.completions = .object([:])
@@ -608,12 +612,12 @@ public extension MCPServer {
     // MARK: - List Responses
 
 /**
-	 Creates a response listing all available tools.
+	 Creates a response listing the tools the client can use.
 	 
 	 - Parameter id: The request ID to include in the response
 	 - Returns: A JSON-RPC message containing the tools list
 	 */
-    private func createToolsListResponse(id: JSONRPCID) -> JSONRPCMessage {
+    private func createToolsListResponse(id: JSONRPCID) async -> JSONRPCMessage {
 
         guard let toolProvider = self as? MCPToolProviding else
 		{
@@ -625,7 +629,8 @@ public extension MCPServer {
 			])
         }
 
-        if let tools = try? JSONValue(encoding: toolProvider.mcpToolMetadata.convertedToTools()) {
+        let supportsUI = await Session.current?.clientCapabilities?.supportsUI ?? false
+        if let tools = try? JSONValue(encoding: toolProvider.mcpToolMetadata.convertedToTools(supportsUI: supportsUI)) {
             return JSONRPCMessage.response(id: id, result: ["tools": tools])
         }
         return JSONRPCMessage.errorResponse(id: id, error: .init(code: -32603, message: "Failed to encode tools list"))
