@@ -13,4 +13,12 @@ public protocol MCPResourceContent: Codable, Sendable {
 
     /// The binary content of the resource (if it's a binary resource)
     var blob: Data? { get }
+
+    /// The extra information about the content, such as a page's display settings
+    var meta: JSONDictionary? { get }
+}
+
+extension MCPResourceContent {
+    /// The default of no extra information.
+    public var meta: JSONDictionary? { nil }
 }

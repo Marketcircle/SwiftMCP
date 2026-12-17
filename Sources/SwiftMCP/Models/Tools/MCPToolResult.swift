@@ -172,18 +172,39 @@ public struct MCPEmbeddedResource: Codable, Sendable {
         public let blob: Data?
         public let annotations: MCPContentAnnotations?
 
+        /// The extra information about the content, such as a page's display settings.
+        public let meta: JSONDictionary?
+
+        /// The names of the fields on the wire.
+        private enum CodingKeys: String, CodingKey {
+            /// The URI of the resource.
+            case uri
+            /// The MIME type of the resource.
+            case mimeType
+            /// The text content.
+            case text
+            /// The binary content.
+            case blob
+            /// The annotations of the content.
+            case annotations
+            /// The extra information about the content.
+            case meta = "_meta"
+        }
+
         public init(
             uri: URL,
             mimeType: String? = nil,
             text: String? = nil,
             blob: Data? = nil,
-            annotations: MCPContentAnnotations? = nil
+            annotations: MCPContentAnnotations? = nil,
+            meta: JSONDictionary? = nil
         ) {
             self.uri = uri
             self.mimeType = mimeType
             self.text = text
             self.blob = blob
             self.annotations = annotations
+            self.meta = meta
         }
     }
 
@@ -199,7 +220,8 @@ public struct MCPEmbeddedResource: Codable, Sendable {
             mimeType: resource.mimeType,
             text: resource.text,
             blob: resource.blob,
-            annotations: annotations
+            annotations: annotations,
+            meta: resource.meta
         )
     }
 
