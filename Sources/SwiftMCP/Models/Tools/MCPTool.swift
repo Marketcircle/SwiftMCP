@@ -68,11 +68,17 @@ extension MCPTool: Codable {
     // MARK: - Codable Implementation
 
     private enum CodingKeys: String, CodingKey {
+        /// The tool's name.
         case name
+        /// The human-readable title.
         case title
+        /// The tool's description.
         case description
+        /// The schema of the input.
         case inputSchema
+        /// The schema of the output.
         case outputSchema
+        /// The hints about the tool's behavior.
         case annotations
         /// The container of the tool's page and callers.
         case meta = "_meta"

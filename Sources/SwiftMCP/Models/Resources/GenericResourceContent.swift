@@ -2,9 +2,16 @@ import Foundation
 
 /// Generic implementation of MCPResourceContent for simple text resources
 public struct GenericResourceContent: MCPResourceContent {
+    /// The URI of the resource
     public let uri: URL
+
+    /// The MIME type of the resource
     public let mimeType: String?
+
+    /// The text content, if the resource is text
     public let text: String?
+
+    /// The binary content, if the resource is binary
     public let blob: Data?
 
     /// The extra information about the content, such as a page's display settings
