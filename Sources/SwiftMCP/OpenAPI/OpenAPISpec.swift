@@ -112,9 +112,9 @@ struct OpenAPISpec: Codable {
         // Combine MCPTool, MCPResource, and MCPPrompt functions as tools
         var allToolMetadata: [MCPToolMetadata] = []
 
-        // Add MCPTool functions
+        // Add MCPTool functions that the AI model can call
         if let toolProvider = server as? MCPToolProviding {
-            allToolMetadata.append(contentsOf: toolProvider.mcpToolMetadata)
+            allToolMetadata.append(contentsOf: toolProvider.mcpToolMetadata.filter(\.isVisibleToModel))
         }
 
         // Add MCPResource functions converted to tools
