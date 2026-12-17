@@ -27,6 +27,9 @@ public struct MCPTool: Sendable {
     /// Optional annotations providing hints about tool behavior (per MCP spec)
     public let annotations: MCPToolAnnotations?
 
+    /// The page the tool shows its result in, and who can call the tool
+    public let ui: MCPToolUI?
+
 /**
 	 Creates a new tool with the specified name, description, and input schema.
 
@@ -37,6 +40,7 @@ public struct MCPTool: Sendable {
 	   - inputSchema: The schema defining the function's input parameters
        - outputSchema: The schema defining the function's output, if available
        - annotations: Optional hints about tool behavior
+       - ui: The tool's page and callers, if it sets any
 	 */
     public init(
         name: String,
@@ -44,7 +48,8 @@ public struct MCPTool: Sendable {
         description: String? = nil,
         inputSchema: JSONSchema,
         outputSchema: JSONSchema? = nil,
-        annotations: MCPToolAnnotations? = nil
+        annotations: MCPToolAnnotations? = nil,
+        ui: MCPToolUI? = nil
     ) {
         self.name = name
         self.title = title
@@ -52,6 +57,7 @@ public struct MCPTool: Sendable {
         self.inputSchema = inputSchema
         self.outputSchema = outputSchema
         self.annotations = annotations
+        self.ui = ui
     }
 } 
 
@@ -68,6 +74,14 @@ extension MCPTool: Codable {
         case inputSchema
         case outputSchema
         case annotations
+        /// The container of the tool's page and callers.
+        case meta = "_meta"
+    }
+
+    /// The keys inside a tool's `_meta` object.
+    private enum MetaKeys: String, CodingKey {
+        /// The tool's page and callers.
+        case ui
     }
 
     public init(from decoder: Decoder) throws {
@@ -79,7 +93,11 @@ extension MCPTool: Codable {
         let outputSchema = try container.decodeIfPresent(JSONSchema.self, forKey: .outputSchema)
         let annotations = try container.decodeIfPresent(MCPToolAnnotations.self, forKey: .annotations)
 
-        self.init(name: name, title: title, description: description, inputSchema: inputSchema, outputSchema: outputSchema, annotations: annotations)
+        let ui = container.contains(.meta)
+            ? try container.nestedContainer(keyedBy: MetaKeys.self, forKey: .meta).decodeIfPresent(MCPToolUI.self, forKey: .ui)
+            : nil
+
+        self.init(name: name, title: title, description: description, inputSchema: inputSchema, outputSchema: outputSchema, annotations: annotations, ui: ui)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -90,5 +108,9 @@ extension MCPTool: Codable {
         try container.encode(inputSchema, forKey: .inputSchema)
         try container.encodeIfPresent(outputSchema, forKey: .outputSchema)
         try container.encodeIfPresent(annotations, forKey: .annotations)
+        if let ui {
+            var meta = container.nestedContainer(keyedBy: MetaKeys.self, forKey: .meta)
+            try meta.encode(ui, forKey: .ui)
+        }
     }
 }

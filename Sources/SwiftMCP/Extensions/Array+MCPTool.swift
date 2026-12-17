@@ -8,8 +8,13 @@
 import Foundation
 
 extension Array where Element == MCPToolMetadata {
-    public func convertedToTools() -> [MCPTool] {
-        return self.map { meta in
+    /// Returns the tools as a client sees them.
+    ///
+    /// - Parameter supportsUI: Whether the client can show pages. Without support, the list has no page
+    ///   addresses and no tools that only a page can call.
+    public func convertedToTools(supportsUI: Bool = true) -> [MCPTool] {
+        let tools = supportsUI ? self : filter(\.isVisibleToModel)
+        return tools.map { meta in
             // Create properties for the JSON schema
             let properties = Dictionary(uniqueKeysWithValues: meta.parameters.map { param in
                 return (param.name, param.schema)
@@ -35,7 +40,8 @@ extension Array where Element == MCPToolMetadata {
                 description: meta.description,
                 inputSchema: inputSchema,
                 outputSchema: outputSchema,
-                annotations: meta.annotations
+                annotations: meta.annotations,
+                ui: supportsUI ? meta.ui : nil
             )
         }
     }

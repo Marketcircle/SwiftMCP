@@ -18,6 +18,9 @@ public struct MCPToolMetadata: Sendable {
     /// Optional annotations providing hints about tool behavior (per MCP spec)
     public let annotations: MCPToolAnnotations?
 
+    /// The page the tool shows its result in, and who can call the tool
+    public let ui: MCPToolUI?
+
 /**
      Creates a new MCPToolMetadata instance.
 
@@ -32,6 +35,7 @@ public struct MCPToolMetadata: Sendable {
        - isThrowing: Whether the function can throw errors
        - isConsequential: Whether the function's actions are consequential
        - annotations: Optional hints about tool behavior
+       - ui: The tool's page and callers, if it sets any
      */
     public init(
         name: String,
@@ -43,7 +47,8 @@ public struct MCPToolMetadata: Sendable {
         isAsync: Bool = false,
         isThrowing: Bool = false,
         isConsequential: Bool = true,
-        annotations: MCPToolAnnotations? = nil
+        annotations: MCPToolAnnotations? = nil,
+        ui: MCPToolUI? = nil
     ) {
         self.functionMetadata = MCPFunctionMetadata(
             name: name,
@@ -57,6 +62,7 @@ public struct MCPToolMetadata: Sendable {
         )
         self.isConsequential = isConsequential
         self.annotations = annotations
+        self.ui = ui
     }
 
     // Convenience accessors for common properties
@@ -84,6 +90,11 @@ public struct MCPToolMetadata: Sendable {
         return isConsequential
     }
 
+    /// A Boolean value indicating whether the AI model can call the tool.
+    public var isVisibleToModel: Bool {
+        ui?.isVisibleToModel ?? true
+    }
+
     /// Enriches a dictionary of arguments with default values and throws if a required parameter is missing
     public func enrichArguments(_ arguments: JSONDictionary) throws -> JSONDictionary {
         return try functionMetadata.enrichArguments(arguments)
@@ -104,7 +115,8 @@ public struct MCPToolMetadata: Sendable {
             isAsync: isAsync,
             isThrowing: isThrowing,
             isConsequential: isConsequential,
-            annotations: annotations
+            annotations: annotations,
+            ui: ui
         )
     }
 } 
