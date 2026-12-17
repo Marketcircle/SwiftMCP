@@ -11,6 +11,7 @@ Client capabilities are accessible through `Session.current?.clientCapabilities`
 - **Roots**: Dynamic filesystem locations announced by the client  
 - **Sampling**: LLM text generation requests the server can make to the client
 - **Elicitation**: Interactive user input requests for structured data collection
+- **Extensions**: Protocol extensions the client supports, such as MCP Apps. ``ClientCapabilities/supportsUI`` says whether it can show pages.
 
 In JSON, client capabilities are announced like this:
 
