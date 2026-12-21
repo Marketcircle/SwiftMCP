@@ -14,7 +14,7 @@ private let pageSettings = MCPToolUI(resourceURI: "ui://tests/item")
 private let pageCapabilities: JSONValue = ["extensions": [MCPApps.extensionName: MCPApps.capability]]
 
 /// A result with a short text.
-private struct Item: Codable, Sendable, MCPPageTextProviding {
+private struct Item: Codable, MCPPageTextProviding {
     /// The item's name.
     let name: String
     /// The item's long text.
@@ -39,7 +39,7 @@ private struct PlainItem: Codable, Sendable {
 }
 
 /// A result with a short text that doesn't encode to an object.
-private struct ItemName: Encodable, Sendable, MCPPageTextProviding {
+private struct ItemName: Encodable, MCPPageTextProviding {
     /// The text that must never be sent.
     let pageText = "Showed a name."
 
