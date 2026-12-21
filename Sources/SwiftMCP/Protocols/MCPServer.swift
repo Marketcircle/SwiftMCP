@@ -473,6 +473,10 @@ public extension MCPServer {
 
                 if case .object(let structuredObject) = jsonValue {
                     resultPayload["structuredContent"] = .object(structuredObject)
+
+                    if let pageText = await pageText(of: result, tool: toolName, in: toolProvider) {
+                        content["text"] = .string(pageText)
+                    }
                 }
             }
 
@@ -494,6 +498,21 @@ public extension MCPServer {
         }
     }
 
+    /// Returns the short text of a result that the client shows in a page, or nil when the text must hold
+    /// the whole result.
+    private func pageText(
+        of result: Encodable & Sendable,
+        tool toolName: String,
+        in toolProvider: MCPToolProviding
+    ) async -> String? {
+        guard let text = (result as? MCPPageTextProviding)?.pageText,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              toolProvider.mcpToolMetadata.first(where: { $0.name == toolName })?.ui?.resourceURI != nil,
+              await Session.current?.clientCapabilities?.supportsUI == true else {
+            return nil
+        }
+        return text
+    }
 
     /// Handles a prompt get request
     private func handlePromptGet(_ request: JSONRPCMessage.JSONRPCRequestData) async -> JSONRPCMessage? {
