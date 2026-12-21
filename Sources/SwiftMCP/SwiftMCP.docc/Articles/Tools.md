@@ -49,6 +49,19 @@ setting as a security check. The tool isn't available through OpenAPI.
 A client that can't show pages gets a tool list without page addresses and without
 page-only tools. The tool's text result must make sense on its own.
 
+The model gets the text of a result, and the page gets the structured content. By default,
+both hold the whole result. To keep the model's copy short, conform the result to
+``MCPPageTextProviding``:
+
+```swift
+extension Item: MCPPageTextProviding {
+    var pageText: String { "Showed the user the item “\(name)”." }
+}
+```
+
+SwiftMCP sends the short text only when the tool has a page, the client can show pages, and
+the result encodes to an object. In every other case, the text holds the whole result.
+
 ### Completions
 
 Parameter completion values can be provided by conforming your server to
