@@ -1072,8 +1072,8 @@ public final actor MCPServerProxy: Sendable {
 
     /// Sets the protocol extensions the client declares on its next connection.
     ///
-    /// A client that declares page support gets only the short text of a result that has one. See
-    /// ``MCPPageTextProviding``.
+    /// A client that declares page support gets the short text of a result that has one, and a typed
+    /// proxy method can't decode that text. See ``MCPPageTextProviding``.
     public func setExtensions(_ extensions: JSONDictionary) {
         self.extensions = extensions
     }
